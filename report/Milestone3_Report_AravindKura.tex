@@ -1,0 +1,81 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx,booktabs,hyperref,tikz,listings,float}
+\usetikzlibrary{arrows.meta,positioning}
+\hypersetup{colorlinks,urlcolor=blue,linkcolor=black}
+\lstset{basicstyle=\ttfamily\small,frame=single,columns=fullflexible,breaklines=true}
+\title{Milestone 3: The Application\\\large Household Electricity Demand Forecasting}
+\author{Aravind Kura (A00095460)\\Deep Learning Applications (CMP-L016-0), University of Roehampton}
+\date{December 2026}
+\begin{document}\maketitle
+\noindent\textbf{Repository:} \url{https://github.com/aravindkura123-boop/household-electricity-forecasting}\\
+\textbf{Notebook:} \url{https://colab.research.google.com/drive/1_RQm8T8BiWOub_llkF9bbJvUeGqSHbdG}\\
+\textbf{Running app (Codespace, while it is awake):} \url{https://scaling-space-capybara-r7v9rjpgppqjfpwq6-5000.app.github.dev}
+
+\section{Export}
+The Milestone 2 notebook selects the configuration with the lowest mean validation MAE (32-unit LSTM, learning rate $10^{-3}$, seed 42). Its final section writes everything the application needs into \texttt{artifacts/}:
+\begin{table}[H]\centering
+\begin{tabular}{lll}\toprule
+Artefact & Contents & Written by\\\midrule
+\texttt{lstm\_weights.npz} & LSTM and output-layer weights as NumPy arrays & \texttt{np.savez} on the best state dict\\
+\texttt{config.json} & window, horizons, training mean/std, interval quantiles & \texttt{json.dump}\\
+\texttt{parity.json} & three validation windows and the notebook's outputs & \texttt{json.dump}\\
+\texttt{validation\_results.csv} & baseline and experiment table & \texttt{DataFrame.to\_csv}\\\bottomrule
+\end{tabular}\caption{Artefacts exported from Colab.}\end{table}
+\noindent The task is regression, so there is no label list; the scaler (training mean and standard deviation) and the horizon list take that role. Saving the weights as arrays means the app does not need PyTorch: the forward pass of a single-layer LSTM is about ten lines of NumPy.
+
+\section{Design}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[b/.style={draw,rounded corners,align=center,minimum width=3.3cm,minimum height=1.45cm,font=\small},>={Stealth},node distance=8mm]
+\node[b](a){Browser\\\texttt{index.html}\\sample week or CSV};
+\node[b,right=of a](r){Flask route\\\texttt{POST /api/forecast}\\validates input};
+\node[b,right=of r](p){Inference module\\\texttt{predictor.py}\\scale, calendar features};
+\node[b,right=of p](m){Model\\\texttt{lstm\_weights.npz}\\LSTM(32) + linear};
+\draw[->](a)--(r);\draw[->](r)--(p);\draw[->](p)--(m);
+\draw[->,dashed](m.south)--++(0,-7mm)-|node[pos=.25,below,font=\small]{JSON: 3 forecasts + 80\% ranges, or a 400 error message}(a.south);
+\end{tikzpicture}\caption{Request path from the browser to the model and back.}\end{figure}
+\noindent Validation lives in the route, so the inference module only ever sees 168 finite, consecutive hourly values. The model is loaded once at start-up. The prediction is shown with an 80\% interval built from the 10th and 90th percentiles of validation residuals at each horizon; for a regression model this is the honest equivalent of a confidence score.
+
+\section{Interface}
+Figures~\ref{fig:in}--\ref{fig:bad} show the running app. The statement of purpose under every result reads: \emph{``A coursework demonstration trained on one French household (2006--2010). The range is an 80\% interval from validation errors. Do not use it for billing, safety or grid decisions.''}
+\begin{figure}[H]\centering\includegraphics[width=.86\linewidth]{figs/ui_input.png}\caption{Input: three sample weeks, or upload a CSV.}\label{fig:in}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.86\linewidth]{figs/ui_result.png}\caption{Result: last week of demand, three forecasts with 80\% ranges, and the statement of purpose.}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.86\linewidth]{figs/ui_invalid.png}\caption{Invalid input: a text file is rejected with a message that says what to do instead.}\label{fig:bad}\end{figure}
+
+\section{Testing evidence}
+\paragraph{Parity.} The same three inputs were run through the notebook (PyTorch, Colab T4) and the app (NumPy, CPU). Table~\ref{tab:par} shows agreement to four decimal places; the largest absolute difference is $4.1\times10^{-6}$\,kW. The check is automated in \texttt{tests/test\_app.py}.
+\begin{table}[H]\centering\begin{tabular}{lccc}\toprule
+Window starts & Notebook (+1, +6, +24\,h), kW & App (+1, +6, +24\,h), kW & Match\\\midrule
+2009-10-04 08:00 & 1.1383, 1.1771, 1.1341 & 1.1383, 1.1771, 1.1341 & yes\\
+2009-12-05 20:00 & 2.9347, 0.7617, 2.3869 & 2.9347, 0.7617, 2.3869 & yes\\
+2010-02-27 04:00 & 0.3720, 0.7780, 0.0969 & 0.3720, 0.7780, 0.0969 & yes\\\bottomrule
+\end{tabular}\caption{Notebook-to-app parity on three validation windows.}\label{tab:par}\end{table}
+\paragraph{Unseen inputs.} Three weeks were written by hand and do not come from the dataset (\texttt{tests/unseen/}).
+\begin{table}[H]\centering\small\begin{tabular}{p{4.2cm}cccp{5.4cm}}\toprule
+Input & +1\,h & +6\,h & +24\,h & Observation\\\midrule
+Empty house, flat 0.12\,kW & 0.24 & 0.15 & 0.28 & Low and plausible, biased upward towards the training household.\\
+Night EV charging, 7.2\,kW 00:00--05:00 & 0.49 & 0.23 & 0.55 & Clear failure: charging restarts at midnight but +1\,h is 0.49\,kW. The pattern is far outside the training data.\\
+Office week, 4\,kW weekdays 08:00--18:00 & 0.43 & 0.31 & 0.66 & Predicts household-scale demand; does not transfer to an office.\\\bottomrule
+\end{tabular}\caption{Forecasts in kW for inputs from outside the dataset.}\end{table}
+\paragraph{Invalid inputs.} All five return HTTP 400 and the message shown; the server keeps running.
+\begin{table}[H]\centering\small\begin{tabular}{ll}\toprule
+Input & Message\\\midrule
+\texttt{notes.txt} & That is not a CSV file. Choose a .csv with columns datetime,kw.\\
+empty CSV & The file is empty. Upload a CSV with columns datetime,kw.\\
+one-row CSV & Need at least 168 hourly rows (one week); this file has 1.\\
+wrong header & The first line must be exactly: datetime,kw\\
+binary bytes named \texttt{.csv} & That file is not text. Choose a .csv with columns datetime,kw.\\\bottomrule
+\end{tabular}\caption{Invalid inputs and the handled responses.}\end{table}
+\paragraph{CPU time.} One full prediction (168 LSTM steps plus intervals) takes a median of 2.3\,ms over 100 runs (maximum 2.4\,ms), measured on an Apple Silicon laptop CPU, Python 3.13, NumPy, no GPU.
+
+\section{How to run}
+These are the commands from the README. Python 3.10 or later; no GPU, no notebook.
+\begin{lstlisting}
+git clone https://github.com/aravindkura123-boop/household-electricity-forecasting.git
+cd household-electricity-forecasting
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python app.py          # open http://localhost:5000
+python -m pytest -q    # parity, unseen and invalid-input tests
+\end{lstlisting}
+\end{document}
