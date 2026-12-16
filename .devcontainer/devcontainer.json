@@ -1,0 +1,9 @@
+{
+  "name": "household-forecast",
+  "image": "mcr.microsoft.com/devcontainers/python:3.11",
+  "features": {"ghcr.io/devcontainers/features/sshd:1": {}},
+  "postCreateCommand": "pip install -r requirements.txt",
+  "postStartCommand": "bash start.sh",
+  "forwardPorts": [5000],
+  "portsAttributes": {"5000": {"label": "Forecast app", "visibility": "public"}}
+}
