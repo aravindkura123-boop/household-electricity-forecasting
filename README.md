@@ -1,5 +1,17 @@
 # Household Electricity Demand Forecasting
 
+[![Open the Flask app](https://img.shields.io/badge/Open_the_Flask_app-Codespace-ffb31f?style=for-the-badge&logo=github&logoColor=black)](https://scaling-space-capybara-r7v9rjpgppqjfpwq6-5000.app.github.dev)
+
+## Milestones
+
+| Milestone | Files |
+|---|---|
+| M1 Proposal | [Presentation (PPTX)](report/Milestone1_Presentation_AravindKura.pptx) |
+| M2 Model | [Notebook](notebooks/Milestone2_Household_Forecasting.ipynb), [Open in Colab](https://colab.research.google.com/drive/1_RQm8T8BiWOub_llkF9bbJvUeGqSHbdG) |
+| M3 Application | [Report (PDF)](report/Milestone3_Report_AravindKura.pdf), [Flask app](https://scaling-space-capybara-r7v9rjpgppqjfpwq6-5000.app.github.dev) |
+| M4 Portfolio | [IEEE report (PDF)](report/Milestone4_Report_AravindKura.pdf), [Video script](report/VIDEO_SCRIPT.md) |
+
+
 An LSTM that reads one week of hourly household electricity use and forecasts demand 1, 6 and 24 hours ahead, served as a small Flask web app.
 
 Deep Learning Applications (CMP-L016-0), University of Roehampton. Aravind Kura, A00095460.
