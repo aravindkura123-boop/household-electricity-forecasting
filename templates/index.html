@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Household Electricity Demand Forecasting</title>
+<meta name="description" content="An LSTM forecasts a household's electricity demand 1, 6 and 24 hours ahead.">
+<meta name="theme-color" content="#0d0b08">
+<style>
+@font-face{font-family:Display;src:url(/static/display.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{--bg:#0d0b08;--panel:#15120d;--line:#33291a;--fg:#f4efe4;--mut:#b7ab95;--amp:#ffb31f;--cool:#6fd3c6;--ease:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box}
+html{color-scheme:dark;scrollbar-color:#4a3a1d var(--bg)}
+html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}
+::selection{background:var(--amp);color:#140e00}
+:focus-visible{outline:2px solid var(--amp);outline-offset:3px;border-radius:6px}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 1rem/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+nav{position:fixed;inset:0 0 auto;z-index:5;display:flex;gap:28px;align-items:center;padding:16px max(22px,5vw);border-bottom:1px solid transparent;transition:background .3s,border-color .3s}
+nav.on{background:rgba(13,11,8,.94);border-color:var(--line)}
+nav b{margin-right:auto;font:600 1.1rem Display,system-ui}
+nav a{color:var(--mut);text-decoration:none;font-size:.92rem;padding:10px 2px}nav a:hover{color:var(--fg)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 22px}
+section{padding:120px 0 0;scroll-margin-top:30px}
+.hero{position:relative;min-height:100svh;padding:0;display:flex;align-items:center;overflow:hidden}
+.hero .wrap{width:100%;position:relative;padding-bottom:18vh}
+#wave{position:absolute;left:0;bottom:0;width:100%;height:46%;display:block}
+h1,h2{font-family:Display,system-ui;font-weight:600;text-wrap:balance;letter-spacing:-.025em}
+h1{font-size:clamp(2.7rem,7.5vw,5.6rem);line-height:1;margin:0 0 24px;max-width:15ch}
+h1 span{display:inline-block;animation:rise 1s var(--ease) backwards}
+h1 span:nth-child(2){animation-delay:.09s}h1 span:nth-child(3){animation-delay:.18s}h1 span:nth-child(4){animation-delay:.27s}
+h1 em{font-style:normal;color:var(--amp)}
+@keyframes rise{from{opacity:0;transform:translateY(.45em);filter:blur(10px)}}
+h2{font-size:clamp(1.9rem,4vw,2.6rem);line-height:1.08;margin:0 0 26px}
+.lead{color:var(--mut);max-width:34em;font-size:1.12rem;margin:0 0 32px;animation:rise 1s var(--ease) .38s backwards}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 26px;border-radius:999px;background:var(--amp);color:#1b1200;font-weight:650;text-decoration:none;transition:transform .25s var(--ease),box-shadow .25s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 12px 30px -10px rgba(255,179,31,.6)}
+.acts{animation:rise 1s var(--ease) .48s backwards}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;display:grid;grid-template-columns:300px minmax(0,1fr)}
+.in,.out{padding:26px}.out{border-left:1px solid var(--line);min-height:430px;display:flex;flex-direction:column;justify-content:center}
+.in p{margin:0 0 12px;color:var(--mut);font-size:.92rem}
+.wk{display:block;width:100%;text-align:left;min-height:52px;margin:0 0 10px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--fg);font:inherit;cursor:pointer;transition:border-color .2s,background .2s,transform .25s var(--ease)}
+.wk:hover{transform:translateX(3px);border-color:#6b5220}.wk[aria-pressed=true]{border-color:var(--amp);background:rgba(255,179,31,.08)}
+.wk small{display:block;color:var(--mut);font-size:.8rem;line-height:1.3}
+.drop{position:relative;display:grid;place-items:center;text-align:center;margin-top:22px;padding:28px 14px;border:1.5px dashed #5b4a2a;border-radius:14px;color:var(--mut);font-size:.88rem;transition:border-color .2s,background .2s}
+.drop:hover,.drop.on{border-color:var(--amp);background:rgba(255,179,31,.05)}
+.drop:focus-within{outline:2px solid var(--amp);outline-offset:3px}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop b{display:block;color:var(--fg);font-weight:600}
+.hint{color:var(--mut);max-width:26em;margin:0 auto;text-align:center}
+#chart{width:100%;height:auto;display:block}
+#chart text{fill:var(--mut);font-size:11px}
+.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.5s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.pop{animation:pop .7s var(--ease) 1s backwards}
+@keyframes pop{from{opacity:0}}
+.reads{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:14px;border-top:1px solid var(--line)}
+.reads div{padding:14px 12px}.reads div+div{border-left:1px solid var(--line)}
+.reads span{display:block;color:var(--mut);font-size:.82rem}
+.reads b{display:block;font:600 1.9rem/1.2 Display,system-ui;color:var(--amp);font-variant-numeric:tabular-nums}
+.fine{font-size:.82rem;color:var(--mut);margin:12px 0 0;max-width:46em}
+#err{color:#ff9d8a;margin-top:14px;text-align:center}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px}
+ol.how{list-style:none;margin:0;padding:0}
+.how li{padding:18px 0;border-top:1px solid var(--line);color:var(--mut)}.how li:last-child{border-bottom:1px solid var(--line)}
+.how b{color:var(--fg);font-weight:600;margin-right:6px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:13px 8px;border-top:1px solid var(--line)}th{color:var(--mut);font-weight:500;font-size:.85rem;border-top:0}
+th:first-child,td:first-child{text-align:left}tr.me td{color:var(--amp);font-weight:600}
+.txt{color:var(--mut);margin:0;max-width:36em}
+footer{padding:110px 0 56px;color:var(--mut);font-size:.9rem}footer a{color:var(--fg);text-underline-offset:4px}
+@media(max-width:860px){.panel{grid-template-columns:1fr}.out{border-left:0;border-top:1px solid var(--line);min-height:300px;padding:18px}
+ .split{grid-template-columns:1fr;gap:4px}nav a{display:none}section{padding-top:90px}
+ .reads b{font-size:1.35rem}.reads div{padding:12px 6px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.draw{stroke-dashoffset:0}}
+</style></head><body>
+<nav id="nav"><b>Household Forecast</b><a href="#try">Try it</a><a href="#how">How it works</a>{% if m %}<a href="#results">Results</a>{% endif %}<a href="#limits">Limits</a></nav>
+<main>
+<section class="hero"><canvas id="wave" aria-hidden="true"></canvas><div class="wrap">
+ <h1><span>How much</span> <span>power</span> <span>will this home</span> <span><em>need next?</em></span></h1>
+ <p class="lead">Give it one week of hourly meter readings. An LSTM forecasts the household's demand 1, 6 and 24 hours ahead, with an 80% range around each number.</p>
+ <div class="acts"><a class="btn" href="#try">Run a forecast</a></div>
+</div></section>
+<section id="try"><div class="wrap"><h2>Try it</h2>
+ <div class="panel"><div class="in"><p>Pick a real week the model did not train on:</p>
+  <div id="weeks"></div>
+  <label class="drop" id="drop"><input type="file" id="file" accept=".csv" aria-label="Upload a CSV file"><span><b>Or drop your own CSV</b>columns datetime,kw &middot; 168 hourly rows</span></label>
+ </div>
+ <div class="out" aria-live="polite">
+  <p class="hint" id="hint">Choose a week or upload a file. The last seven days and the three forecasts appear here.</p>
+  <div id="res" hidden><svg id="chart" viewBox="0 0 720 300" role="img"></svg><div class="reads" id="reads"></div><p class="fine" id="st"></p></div>
+  <div id="err" role="alert"></div>
+ </div></div>
+</div></section>
+<section id="how"><div class="wrap split"><h2>How it works</h2>
+ <ol class="how">
+  <li><b>Read.</b>The last 168 hours of average power, in kilowatts.</li>
+  <li><b>Place in time.</b>Each hour is tagged with its hour of day and day of week, so the model knows a Sunday morning from a Tuesday night.</li>
+  <li><b>Predict.</b>An LSTM reads the week in order and outputs demand at +1, +6 and +24 hours.</li>
+  <li><b>Qualify.</b>Each number gets an 80% range, taken from the errors the model made on validation weeks.</li>
+ </ol></div></section>
+{% if m %}<section id="results"><div class="wrap split"><h2>Measured results</h2><div>
+ <table><thead><tr><th>Mean absolute error, kW</th><th>+1 h</th><th>+6 h</th><th>+24 h</th></tr></thead><tbody>
+ {% for r in m.rows %}<tr{% if r.model=='LSTM' %} class="me"{% endif %}><td>{{r.model}}</td>{% for v in r.mae %}<td>{{'%.3f'|format(v)}}</td>{% endfor %}</tr>{% endfor %}
+ </tbody></table>
+ <p class="fine">Lower is better. Test split: the last {{ '{:,}'.format(m.test_windows) }} forecast windows ({{m.test_from}} to {{m.test_to}}), in time order, never used for training or model selection. 80% range covered {{ '%.0f'|format(100*m.coverage|sum/3) }}% of test outcomes on average.</p>
+</div></div></section>{% endif %}
+<section id="limits"><div class="wrap split"><h2>Limits</h2>
+ <p class="txt">The model learned from one house in France between 2006 and 2010. It smooths over short spikes such as a kettle or an oven switching on, it knows nothing about weather or holidays, and it should not be trusted for a different kind of building without retraining.</p>
+</div></section>
+</main>
+<footer><div class="wrap">Aravind Kura &middot; A00095460 &middot; Deep Learning Applications, University of Roehampton &middot; <a href="https://github.com/aravindkura123-boop/household-electricity-forecasting">Source on GitHub</a></div></footer>
+<script src="/static/lenis.min.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// Smooth wheel scrolling. The page only scrolls on user input or a nav click.
+if(window.Lenis&&!still){const L=new Lenis({lerp:.11});(function r(t){L.raf(t);requestAnimationFrame(r)})(0);
+ document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();L.scrollTo(a.getAttribute('href'),{offset:-30})}))}
+addEventListener('scroll',()=>$('nav').classList.toggle('on',scrollY>40),{passive:true});
+// Hero: a load curve flowing past, drawn only while the hero is on screen.
+const c=$('wave'),g=c.getContext('2d');let W,H,vis=true;
+function size(){const d=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0)}
+const load=u=>.42+.2*Math.sin(u)+.11*Math.sin(2.3*u+1)+.07*Math.sin(5.1*u)+.13*Math.pow(Math.max(0,Math.sin(u*1.7+2)),6);
+function frame(t){if(vis){g.clearRect(0,0,W,H);
+ for(const [k,a,w] of [[.6,.13,1],[.8,.28,1.4],[1,.95,2.2]]){
+  g.beginPath();const s=t/(2600/k);
+  for(let x=0;x<=W+6;x+=6){const y=H-load(x/170*k+s)*H*.95;x?g.lineTo(x,y):g.moveTo(x,y)}
+  g.strokeStyle='rgba(255,179,31,'+a+')';g.lineWidth=w;g.stroke();
+  if(k==1){g.lineTo(W,H);g.lineTo(0,H);const f=g.createLinearGradient(0,0,0,H);f.addColorStop(0,'rgba(255,179,31,.16)');f.addColorStop(1,'rgba(255,179,31,0)');g.fillStyle=f;g.fill()}}}
+ if(!still)requestAnimationFrame(frame)}
+size();addEventListener('resize',()=>{size();if(still)frame(0)});
+new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(c);requestAnimationFrame(frame);
+// Forecast
+const weeks=$('weeks'),err=$('err'),res=$('res'),hint=$('hint');
+function chart(d){
+ const h=d.history,f=d.forecast,n=h.length,N=n+24,max=Math.max(...h,...f.map(p=>p.high))*1.08||1;
+ const X=i=>44+i/N*660,Y=v=>262-v/max*232;
+ let s='';for(let i=0;i<=4;i++){const v=max*i/4;s+='<line x1="44" x2="704" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#2a2216"/><text x="38" y="'+(Y(v)+4)+'" text-anchor="end">'+v.toFixed(1)+'</text>'}
+ s+='<text x="6" y="16">kW</text><text x="44" y="288">7 days ago</text><text x="'+X(n-1)+'" y="288" text-anchor="middle">now</text><text x="704" y="288" text-anchor="end">+24 h</text>';
+ s+='<line x1="'+X(n-1)+'" x2="'+X(n-1)+'" y1="30" y2="262" stroke="#4a3a1d" stroke-dasharray="3 4"/>';
+ s+='<path class="draw" pathLength="1" fill="none" stroke="#6fd3c6" stroke-width="1.5" stroke-linejoin="round" d="M'+h.map((v,i)=>X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('L')+'"/>';
+ s+='<g class="pop">'+f.map(p=>{const x=X(n-1+p.horizon);return '<line x1="'+x+'" x2="'+x+'" y1="'+Y(p.low)+'" y2="'+Y(p.high)+'" stroke="#ffb31f" stroke-opacity=".35" stroke-width="7" stroke-linecap="round"/><circle cx="'+x+'" cy="'+Y(p.kw)+'" r="5" fill="#ffb31f"/>'}).join('')+'</g>';
+ $('chart').innerHTML=s;$('chart').setAttribute('aria-label','Last week of demand and three forecasts');
+ $('reads').innerHTML=f.map(p=>'<div><span>in '+p.horizon+' hour'+(p.horizon>1?'s':'')+'</span><b>'+p.kw.toFixed(2)+' kW</b><span>range '+p.low.toFixed(2)+' to '+p.high.toFixed(2)+'</span></div>').join('');
+ $('st').textContent=d.statement}
+async function run(opts){
+ err.textContent='';res.hidden=true;hint.hidden=false;hint.textContent='Forecasting…';
+ try{const r=await fetch('/api/forecast',opts);let j;try{j=await r.json()}catch(e){j={error:'Server error ('+r.status+').'}}
+  if(!r.ok){hint.hidden=true;err.textContent=j.error||'Request failed.';return}
+  hint.hidden=true;res.hidden=false;chart(j)
+ }catch(e){hint.hidden=true;err.textContent='Could not reach the server. Check it is running and try again.'}}
+function press(b){weeks.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}
+fetch('/api/samples').then(r=>r.json()).then(list=>list.forEach((p,i)=>{
+ const b=document.createElement('button');b.className='wk';b.type='button';b.setAttribute('aria-pressed','false');
+ const d=new Date(p.start.replace(' ','T'));
+ b.innerHTML='Week of '+d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+'<small>average '+(p.kw.reduce((a,v)=>a+v,0)/p.kw.length).toFixed(2)+' kW</small>';
+ b.onclick=()=>{press(b);run({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sample:i})})};
+ weeks.appendChild(b)}));
+const fi=$('file'),drop=$('drop');
+function send(file){if(!file)return;press(null);const fd=new FormData();fd.append('file',file);run({method:'POST',body:fd})}
+fi.onchange=()=>{send(fi.files[0]);fi.value=''};
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('on')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('on')}));
+drop.addEventListener('drop',ev=>send(ev.dataTransfer.files[0]));
+})();
+</script></body></html>
